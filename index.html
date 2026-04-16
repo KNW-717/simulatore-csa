@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulatore Carry-Select Adder 30-bit</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-blue: #00529B;
+            --secondary-orange: #ED7D31;
+            --success-green: #28A745;
+            --danger-red: #DC143C;
+            --bg-color: #f4f7f6;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+        }
+        h1 {
+            color: var(--primary-blue);
+            text-align: center;
+            margin-bottom: 5px;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .input-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 120px;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: var(--primary-blue);
+        }
+        input[type="number"] {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        input[type="number"]:focus {
+            border-color: var(--secondary-orange);
+            outline: none;
+        }
+        #error-msg {
+            color: var(--danger-red);
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 24px;
+        }
+        .result-box {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            transition: all 0.3s;
+        }
+        .success { background-color: #d4edda; color: var(--success-green); border: 2px solid var(--success-green); }
+        .fail { background-color: #f8d7da; color: var(--danger-red); border: 2px solid var(--danger-red); }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Simulatore Ritardo CSA 30-bit</h1>
+    <p class="subtitle">Modifica la ripartizione dei blocchi per calcolare il Worst Case Delay.</p>
+
+    <div class="controls">
+        <div class="input-group">
+            <label for="b1">Blocco 1 (RCA)</label>
+            <input type="number" id="b1" value="8" min="1" max="30">
+        </div>
+        <div class="input-group">
+            <label for="b2">Blocco 2 (CSA)</label>
+            <input type="number" id="b2" value="8" min="1" max="30">
+        </div>
+        <div class="input-group">
+            <label for="b3">Blocco 3 (CSA)</label>
+            <input type="number" id="b3" value="7" min="1" max="30">
+        </div>
+        <div class="input-group">
+            <label for="b4">Blocco 4 (CSA)</label>
+            <input type="number" id="b4" value="7" min="1" max="30">
+        </div>
+    </div>
+
+    <div id="error-msg"></div>
+
+    <div id="result-box" class="result-box success">
+        Ritardo Totale: <span id="total-delay">20.3</span> ns
+    </div>
+
+    <div class="chart-container">
+        <canvas id="delayChart"></canvas>
+    </div>
+</div>
+
+<script>
+    // Inizializzazione Grafico
+    const ctx = document.getElementById('delayChart').getContext('2d');
+    let delayChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Blocco 1 (RCA)', 'Blocco 2 (CSA)', 'Blocco 3 (CSA)', 'Blocco 4 (CSA)'],
+            datasets: [
+                {
+                    label: 'Ritardo Cumulativo (ns)',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: '#00529B',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Limite Massimo (23 ns)',
+                    data: [23, 23, 23, 23],
+                    type: 'line',
+                    borderColor: '#DC143C',
+                    borderWidth: 3,
+                    borderDash: [10, 5],
+                    pointRadius: 0,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 30,
+                    title: { display: true, text: 'Nanosecondi (ns)' }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) { return context.raw.toFixed(1) + ' ns'; }
+                    }
+                }
+            }
+        }
+    });
+
+    function calculateDelays() {
+        const b1 = parseInt(document.getElementById('b1').value) || 0;
+        const b2 = parseInt(document.getElementById('b2').value) || 0;
+        const b3 = parseInt(document.getElementById('b3').value) || 0;
+        const b4 = parseInt(document.getElementById('b4').value) || 0;
+        
+        const sum = b1 + b2 + b3 + b4;
+        const errorMsg = document.getElementById('error-msg');
+        const resultBox = document.getElementById('result-box');
+        
+        if (sum !== 30) {
+            errorMsg.innerText = `Attenzione: La somma dei bit è ${sum}, ma deve essere esattamente 30!`;
+            resultBox.style.opacity = 0.5;
+            return;
+        } else {
+            errorMsg.innerText = "";
+            resultBox.style.opacity = 1;
+        }
+
+        // Modello Fisico NAND-NAND + MUX
+        // t_RCA = 1 + 2*n
+        // t_MUX = 1.1
+        
+        const t1 = 1 + (2 * b1);
+        const t2 = Math.max(t1, 1 + (2 * b2)) + 1.1;
+        const t3 = Math.max(t2, 1 + (2 * b3)) + 1.1;
+        const t4 = Math.max(t3, 1 + (2 * b4)) + 1.1;
+
+        // Aggiorna Interfaccia
+        document.getElementById('total-delay').innerText = t4.toFixed(1);
+        
+        if (t4 <= 23) {
+            resultBox.className = "result-box success";
+            delayChart.data.datasets[0].backgroundColor = '#28A745'; // Verde se OK
+        } else {
+            resultBox.className = "result-box fail";
+            delayChart.data.datasets[0].backgroundColor = '#ED7D31'; // Arancione se sfora
+        }
+
+        // Aggiorna Grafico
+        delayChart.data.datasets[0].data = [t1, t2, t3, t4];
+        delayChart.update();
+    }
+
+    // Aggiungi Event Listeners
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('input', calculateDelays);
+    });
+
+    // Calcolo Iniziale (8-8-7-7)
+    calculateDelays();
+</script>
+
+</body>
+</html>
